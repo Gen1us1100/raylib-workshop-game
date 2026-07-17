@@ -240,14 +240,16 @@ public:
 class Brick : public GameObject
 {
 private:
-    bool destroyed;
+    int health;
+    int points;
+
 
 public:
-
-    Brick(float x, float y, Color color)
-        : GameObject(x, y, 70, 25, color)
+    Brick(float x, float y, Color color, int health, int points)
+    : GameObject(x, y, 70, 25, color)
     {
-        destroyed = false;
+        this->health = health;
+        this->points = points;
     }
 
     void update() override
@@ -258,21 +260,30 @@ public:
 
     void draw() override
     {
-        if (!destroyed)
-        {
-            DrawRectangleRec(getRectangle(), color);
-            DrawRectangleLinesEx(getRectangle(), 2, BLACK);
-        }
+        if(isDestroyed())
+            return;
+
+        DrawRectangleRec(getRectangle(), color);
+
+        DrawRectangleLinesEx(getRectangle(),2,BLACK);
+
+        DrawText(TextFormat("%d", health),
+                x + 30,
+                y + 5,
+                16,
+                BLACK);
     }
 
     bool isDestroyed()
     {
-        return destroyed;
+        return health <= 0;
     }
 
-    void destroy()
+    int hit()
     {
-        destroyed = true;
+        health--;
+
+        return isDestroyed() ? points : 0;
     }
 };
 
@@ -289,8 +300,10 @@ class Game
 {
 private:
 
+    bool gameOver;
     Paddle* paddle;
     Ball* ball;
+    int score;
 
     vector<Brick*> bricks;
 
@@ -301,6 +314,8 @@ public:
 
     Game()
     {
+        score = 0;
+        gameOver = false;
         //----------------------------------------------------
         // Dynamic allocation
         //----------------------------------------------------
@@ -325,15 +340,14 @@ public:
         // Create brick layout
         //----------------------------------------------------
 
-        Color colors[5] =
+        Color colors[3] =
         {
             RED,
             ORANGE,
-            YELLOW,
-            GREEN,
-            SKYBLUE
+            GREEN
         };
-
+        int healths[3] = {3,2,1};
+        int points[3] = {30,20,10};
         const int rows = 5;
         const int cols = 10;
 
@@ -345,10 +359,12 @@ public:
             for (int c = 0; c < cols; c++)
             {
                 Brick* brick =
-                    new Brick(
-                        startX + c * 75,
-                        startY + r * 30,
-                        colors[r]);
+                new Brick(
+                    startX + c * 75,
+                    startY + r * 30,
+                    colors[r % 3],
+                    healths[r % 3],
+                    points[r % 3]);
 
                 bricks.push_back(brick);
 
@@ -412,7 +428,7 @@ public:
                     ball->getRectangle(),
                     brick->getRectangle()))
             {
-                brick->destroy();
+                score += brick->hit();
 
                 ball->bounceY();
 
@@ -429,6 +445,9 @@ public:
     {
         // Every object updates itself.
         // We don't care what type it is.
+        if (gameOver) {
+          return;
+        }
 
         for (GameObject* object : gameObjects)
         {
@@ -440,7 +459,7 @@ public:
 
         if (ball->isOutOfBounds())
         {
-            cout << "Game Over\n";
+          gameOver = true;
         }
     }
 
@@ -461,6 +480,72 @@ public:
             20,
             24,
             DARKGRAY);
+        DrawText(
+            TextFormat("Score : %d", score),
+            20,
+            50,
+            24,
+            BLACK);
+            
+
+        if(gameOver)
+        {
+            DrawRectangle(
+                250,
+                200,
+                500,
+                220,
+                LIGHTGRAY);
+
+            DrawRectangleLines(
+                250,
+                200,
+                500,
+                220,
+                BLACK);
+
+            DrawText(
+                "GAME OVER",
+                360,
+                230,
+                40,
+                RED);
+
+            DrawText(
+                TextFormat("Final Score : %d", score),
+                350,
+                290,
+                25,
+                BLACK);
+            Rectangle closeButton =
+            {
+                420,
+                340,
+                160,
+                50
+            };
+
+            DrawRectangleRec(
+                closeButton,
+                DARKGRAY);
+
+            DrawText(
+                "EXIT",
+                475,
+                355,
+                25,
+                WHITE);
+            if(CheckCollisionPointRec(
+                    GetMousePosition(),
+                    closeButton))
+            {
+                if(IsMouseButtonPressed(
+                    MOUSE_LEFT_BUTTON))
+                {
+                    CloseWindow();
+                }
+            }
+        }
     }
 };
 //============================================================
